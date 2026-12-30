@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       strategy:
-        description: "Qui gagne sur les conflits ?"
+        description: "Who wins conflicts?"
         type: choice
         default: ours
         options:
           - ours
           - theirs
       base_branch:
-        description: "Branche source de ton fork"
+        description: "Your fork branch"
         type: string
         default: main
 
@@ -34,18 +34,38 @@ jobs:
           git remote add daijro https://github.com/daijro/honeydew.git
           git fetch daijro main
 
-      - name: Lister conflits et fusionner
+      - name: Squash merge and push
+        env:
+          STRATEGY: ${{ inputs.strategy }}
         run: |
           git checkout -B merged-daijro
-          echo "=== FICHIERS EN CONFLIT ==="
-          git merge --no-commit --no-ff daijro/main || true
+          git merge --squash -X "$STRATEGY" daijro/main || true
+
+          echo "=== UNMERGED FILES ==="
           git diff --name-only --diff-filter=U
-          echo "==========================="
-          git merge --abort || true
-          git reset --hard HEAD
-          git merge -X ${{ inputs.strategy }} --no-edit daijro/main || {
-            echo "::error::Conflit structurel (fichier supprime/modifie)"
-            git status
-            exit 1
-          }
+          echo "======================"
+
+          git diff -z --name-only --diff-filter=U | while IFS= read -r -d '' f; do
+            if [ "$STRATEGY" = "theirs" ]; then
+              TARGET="daijro/main"
+            else
+              TARGET="HEAD"
+            fi
+            if git cat-file -e "$TARGET:$f" 2>/dev/null; then
+              git checkout "$TARGET" -- "$f" && git add -- "$f"
+            else
+              git rm -f --ignore-unmatch -- "$f"
+            fi
+          done
+
+          git reset HEAD -- .github/workflows
+          git checkout HEAD -- .github/workflows
+          git clean -fd -- .github/workflows
+
+          if git diff --cached --quiet; then
+            echo "No changes outside .github/workflows to commit."
+          else
+            git commit -m "Merge latest daijro/honeydew:main ($STRATEGY)"
+          fi
+
           git push --force origin merged-daijro
