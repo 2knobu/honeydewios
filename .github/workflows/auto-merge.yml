@@ -1,0 +1,51 @@
+name: Auto Merge daijro
+
+on:
+  workflow_dispatch:
+    inputs:
+      strategy:
+        description: "Qui gagne sur les conflits ?"
+        type: choice
+        default: ours
+        options:
+          - ours
+          - theirs
+      base_branch:
+        description: "Branche source de ton fork"
+        type: string
+        default: main
+
+permissions:
+  contents: write
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.base_branch }}
+          fetch-depth: 0
+
+      - name: Fetch daijro/honeydew
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add daijro https://github.com/daijro/honeydew.git
+          git fetch daijro main
+
+      - name: Lister conflits et fusionner
+        run: |
+          git checkout -B merged-daijro
+          echo "=== FICHIERS EN CONFLIT ==="
+          git merge --no-commit --no-ff daijro/main || true
+          git diff --name-only --diff-filter=U
+          echo "==========================="
+          git merge --abort || true
+          git reset --hard HEAD
+          git merge -X ${{ inputs.strategy }} --no-edit daijro/main || {
+            echo "::error::Conflit structurel (fichier supprime/modifie)"
+            git status
+            exit 1
+          }
+          git push --force origin merged-daijro
