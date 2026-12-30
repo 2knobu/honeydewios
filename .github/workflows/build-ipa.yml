@@ -1,0 +1,14 @@
+name: Build iOS IPA
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      - run: bash tools/ios-dist.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honeydew-ipa
+          path: target/*.ipa
