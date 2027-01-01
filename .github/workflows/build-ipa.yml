@@ -124,15 +124,37 @@ jobs:
             build || { errors; exit 1; }
           fi
 
-          ipa=$(ls target/*-no-sounds.ipa | head -1)
-          echo "IPA=$ipa" >> "$GITHUB_ENV"
+          echo "### Generated IPAs" >> "$GITHUB_STEP_SUMMARY"
+          ls -lh target/*.ipa 2>/dev/null | tee -a "$GITHUB_STEP_SUMMARY" || true
+
+          no_sounds=$(ls target/*no*sound*.ipa 2>/dev/null | head -1 || true)
+          full=$(ls target/*.ipa 2>/dev/null | grep -vi 'no.*sound' | head -1 || true)
+
+          echo "IPA_NO_SOUNDS=$no_sounds" >> "$GITHUB_ENV"
+          echo "IPA_FULL=$full" >> "$GITHUB_ENV"
+
+          if [ -z "$no_sounds" ] && [ -z "$full" ]; then
+            echo "No .ipa found in target/" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Upload no-sounds IPA
+        if: env.IPA_NO_SOUNDS != ''
         uses: actions/upload-artifact@v7
         with:
-          path: ${{ env.IPA }}
+          name: honeydew-no-sounds.ipa
+          path: ${{ env.IPA_NO_SOUNDS }}
           archive: false
           if-no-files-found: error
+
+      - name: Upload full IPA (with sounds)
+        if: env.IPA_FULL != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: honeydew-full.ipa
+          path: ${{ env.IPA_FULL }}
+          archive: false
+          if-no-files-found: warn
 
       - name: Push merged-daijro
         run: |
