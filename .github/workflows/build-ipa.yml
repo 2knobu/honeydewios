@@ -100,6 +100,7 @@ jobs:
           done
 
       - name: Build IPA
+        id: ipa
         shell: bash
         run: |
           build() {
@@ -138,25 +139,68 @@ jobs:
             exit 1
           fi
 
+      # ---------- No-sounds IPA: 2 tries ----------
       - name: Upload no-sounds IPA
+        id: nosounds
         if: env.IPA_NO_SOUNDS != ''
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: honeydew-no-sounds.ipa
           path: ${{ env.IPA_NO_SOUNDS }}
           archive: false
           if-no-files-found: error
 
-      - name: Upload full IPA (with sounds)
-        if: env.IPA_FULL != ''
+      - name: Wait before retrying no-sounds
+        if: steps.nosounds.outcome == 'failure'
+        run: sleep 60
+
+      - name: Retry no-sounds upload
+        if: steps.nosounds.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: honeydew-full.ipa
+          path: ${{ env.IPA_NO_SOUNDS }}
+          archive: false
+          if-no-files-found: error
+
+      # ---------- Full IPA (with sounds): 3 tries ----------
+      - name: Upload full IPA (try 1)
+        id: full1
+        if: ${{ !cancelled() && env.IPA_FULL != '' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
           path: ${{ env.IPA_FULL }}
           archive: false
-          if-no-files-found: warn
+          if-no-files-found: error
+
+      - name: Wait before try 2
+        if: ${{ !cancelled() && steps.full1.outcome == 'failure' }}
+        run: sleep 120
+
+      - name: Upload full IPA (try 2)
+        id: full2
+        if: ${{ !cancelled() && steps.full1.outcome == 'failure' }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.IPA_FULL }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Wait before try 3
+        if: ${{ !cancelled() && steps.full2.outcome == 'failure' }}
+        run: sleep 300
+
+      - name: Upload full IPA (try 3)
+        if: ${{ !cancelled() && steps.full2.outcome == 'failure' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ env.IPA_FULL }}
+          archive: false
+          if-no-files-found: error
 
       - name: Push merged-daijro
+        if: ${{ !cancelled() && steps.ipa.outcome == 'success' }}
         run: |
           git checkout -q -- .
           git push -f origin HEAD:merged-daijro
