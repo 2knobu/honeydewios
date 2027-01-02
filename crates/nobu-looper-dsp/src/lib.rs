@@ -96,6 +96,31 @@ impl Pattern {
     pub const fn bits(rows: [u16; ROWS], mix: f32) -> Pattern {
         Pattern { rows, mix }
     }
+
+    /// Serialize pattern to bytes.
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(ROWS * 2 + 4);
+        for row in self.rows {
+            bytes.extend_from_slice(&row.to_le_bytes());
+        }
+        bytes.extend_from_slice(&self.mix.to_le_bytes());
+        bytes
+    }
+
+    /// Deserialize pattern from bytes.
+    pub fn from_bytes(bytes: &[u8]) -> Option<Pattern> {
+        if bytes.len() < ROWS * 2 + 4 {
+            return None;
+        }
+        let mut rows = [0u16; ROWS];
+        for (i, row) in rows.iter_mut().enumerate() {
+            let start = i * 2;
+            *row = u16::from_le_bytes([bytes[start], bytes[start + 1]]);
+        }
+        let mix_start = ROWS * 2;
+        let mix = f32::from_le_bytes([bytes[mix_start], bytes[mix_start + 1], bytes[mix_start + 2], bytes[mix_start + 3]]);
+        Some(Pattern { rows, mix })
+    }
 }
 
 /// The engine. One instance per plugin; see the crate docs for how it behaves.
