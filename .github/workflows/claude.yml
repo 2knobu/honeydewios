@@ -1,4 +1,4 @@
-name: Claude Code (OpenRouter Free)
+name: Claude Code (Requesty Free)
 on:
   issue_comment:
     types: [created]
@@ -26,18 +26,19 @@ jobs:
           fetch-depth: 1
       - uses: anthropics/claude-code-action@v1
         env:
-          ANTHROPIC_BASE_URL: https://openrouter.ai/api
-          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
-          ANTHROPIC_DEFAULT_OPUS_MODEL: z-ai/glm-5.4:free
-          ANTHROPIC_DEFAULT_SONNET_MODEL: z-ai/glm-5.4:free
-          ANTHROPIC_DEFAULT_HAIKU_MODEL: z-ai/glm-5.4:free
-          CLAUDE_CODE_SUBAGENT_MODEL: z-ai/glm-5.4:free
+          ANTHROPIC_BASE_URL: https://router.requesty.ai
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.REQUESTY_API_KEY }}
+          ANTHROPIC_DEFAULT_OPUS_MODEL: nvidia/nemotron-3-ultra-550b-a55b
+          ANTHROPIC_DEFAULT_SONNET_MODEL: nvidia/nemotron-3-ultra-550b-a55b
+          ANTHROPIC_DEFAULT_HAIKU_MODEL: nvidia/nemotron-3-ultra-550b-a55b
+          CLAUDE_CODE_SUBAGENT_MODEL: nvidia/nemotron-3-ultra-550b-a55b
         with:
-          anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
+          show_full_output: true
+          anthropic_api_key: ${{ secrets.REQUESTY_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           claude_args: |
-            --model z-ai/glm-5.4:free
-            --max-turns 50
+            --model nvidia/nemotron-3-ultra-550b-a55b
+            --max-turns 80
             --allowedTools "Bash(cargo:*)"
       - name: Save unfinished work
         if: always()
