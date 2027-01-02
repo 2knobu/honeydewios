@@ -49,3 +49,4 @@ jobs:
           claude_args: |
             --model z-ai/glm-5.4:free
             --max-turns 40
+            --allowedTools "Bash(cargo:*)"
