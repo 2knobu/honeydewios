@@ -29,19 +29,23 @@ jobs:
           KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           if [ -z "$KEY" ]; then
-            echo "::error::Secret OPENROUTER_API_KEY is empty or missing. Check Settings -> Secrets and variables -> Actions -> Repository secrets."
+            echo "::error::Secret OPENROUTER_API_KEY is empty or missing."
             exit 1
           fi
-          echo "OPENROUTER_API_KEY loaded (length: ${#KEY})"
       - uses: anthropics/claude-code-action@v1
         env:
           ANTHROPIC_BASE_URL: https://openrouter.ai/api
-          ANTHROPIC_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_DEFAULT_FABLE_MODEL: z-ai/glm-5.4:free
+          ANTHROPIC_DEFAULT_OPUS_MODEL: z-ai/glm-5.4:free
+          ANTHROPIC_DEFAULT_SONNET_MODEL: z-ai/glm-5.4:free
+          ANTHROPIC_DEFAULT_HAIKU_MODEL: z-ai/glm-5.4:free
+          CLAUDE_CODE_SUBAGENT_MODEL: z-ai/glm-5.4:free
         with:
           anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           additional_permissions: |
             actions: read
           claude_args: |
-            --model z-ai/glm-5.3:free
-            --max-turns 25
+            --model z-ai/glm-5.4:free
+            --max-turns 40
