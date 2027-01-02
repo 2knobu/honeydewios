@@ -199,7 +199,7 @@ impl NobuLooper {
         self.rate = rate;
         self.fade_len = (JOIN * rate) as usize + 8;
         self.join = self.fade_len as f64;
-        self.mix_a = 1.0 - (-1.0 / (MIX_GLIDE * rate)).exp();
+        self.mix_a = (1.0 - (-1.0 / (MIX_GLIDE * rate)).exp()) as f32;
         let step = (MAX_STEP * rate) as u64;
         // Each stage reads no further back than it needs: stutter a step, reverse the step before
         // the current one too, the tape a step behind its slowing read, half-time half of one.
@@ -287,7 +287,7 @@ impl NobuLooper {
     }
 
     fn clamped_step_len(&self) -> f64 {
-        (self.bpm / 60.0 / 4.0 * self.rate).clamp(MIN_STEP, MAX_STEP * self.rate)
+        (60.0 / self.bpm / 4.0 * self.rate).clamp(MIN_STEP, MAX_STEP * self.rate)
     }
 
     fn sample(&mut self, x: [f32; 2]) -> [f32; 2] {
@@ -300,6 +300,7 @@ impl NobuLooper {
                 self.boundary(n);
             }
             let p = self.pos;
+            self.pos += 1.0;
             // Stutter: the step's first slice replayed, four to a step, windowed so the replay
             // fades in and out of the live signal at each grain's edge.
             if self.on[STUTTER] {
@@ -444,5 +445,99 @@ impl NobuLooper {
         let a = self.read(s, i as u64);
         let b = self.read(s, i as u64 + 1);
         [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tempo_scaling() {
+        let mut dsp = NobuLooper::new(44100.0);
+        dsp.set_tempo(120.0);
+        let step_len = dsp.clamped_step_len();
+        // At 120 BPM, 16th note = 60/120/4 = 0.125s = 5512.5 samples at 44.1kHz
+        assert!((step_len - 5512.5).abs() < 1.0);
+
+        dsp.set_tempo(60.0);
+        let step_len = dsp.clamped_step_len();
+        // At 60 BPM, 16th note = 60/60/4 = 0.25s = 11025 samples at 44.1kHz
+        assert!((step_len - 11025.0).abs() < 1.0);
+
+        dsp.set_tempo(240.0);
+        let step_len = dsp.clamped_step_len();
+        // At 240 BPM, 16th note = 60/240/4 = 0.0625s = 2756.25 samples at 44.1kHz
+        assert!((step_len - 2756.25).abs() < 1.0);
+    }
+
+    #[test]
+    fn step_advancement() {
+        let mut dsp = NobuLooper::new(44100.0);
+        dsp.set_tempo(120.0);
+        dsp.set_pattern(Pattern::bits([0xFFFF; ROWS], 1.0)); // all effects on
+        dsp.set_transport(true, 0.0);
+
+        // Process one step worth of samples + 1 to trigger boundary
+        let step_len = dsp.clamped_step_len().ceil() as usize + 1;
+        let mut l = vec![0.0; step_len];
+        let mut r = vec![0.0; step_len];
+        l[0] = 1.0; // impulse at start
+        dsp.process(&mut l, &mut r);
+
+        // After processing one step, we should be at step 1
+        assert_eq!(dsp.step, 1);
+        assert!(dsp.pos < dsp.step_len);
+
+        // Process another step
+        l[0] = 1.0;
+        dsp.process(&mut l, &mut r);
+        assert_eq!(dsp.step, 2);
+    }
+
+    #[test]
+    fn pattern_swap_at_boundary() {
+        let mut dsp = NobuLooper::new(44100.0);
+        dsp.set_tempo(120.0);
+        let mut pat1 = Pattern::default();
+        pat1.set(STUTTER, 0, true);
+        pat1.mix = 1.0;
+        dsp.set_pattern(pat1);
+        dsp.set_transport(true, 0.0);
+
+        // Process one step + 1 to trigger boundary
+        let step_len = dsp.clamped_step_len().ceil() as usize + 1;
+        let mut l = vec![0.0; step_len];
+        let mut r = vec![0.0; step_len];
+        l[0] = 1.0;
+        dsp.process(&mut l, &mut r);
+
+        // Queue a new pattern
+        let mut pat2 = Pattern::default();
+        pat2.set(REVERSE, 1, true);
+        pat2.mix = 0.5;
+        dsp.set_pattern(pat2);
+
+        // Process the next step - should swap pattern at boundary
+        l[0] = 1.0;
+        dsp.process(&mut l, &mut r);
+
+        assert_eq!(dsp.step, 2);
+        assert!(dsp.pattern.on(REVERSE, 1));
+        assert!(!dsp.pattern.on(STUTTER, 1));
+    }
+
+    #[test]
+    fn clamped_step_len_bounds() {
+        let mut dsp = NobuLooper::new(44100.0);
+        // Very slow tempo - should clamp to MAX_STEP (1 second)
+        dsp.set_tempo(1.0);
+        let step_len = dsp.clamped_step_len();
+        assert!((step_len - MAX_STEP * 44100.0).abs() < 1.0);
+
+        // Very fast tempo - should clamp to MIN_STEP (8 samples)
+        dsp.set_tempo(100000.0);
+        let step_len = dsp.clamped_step_len();
+        assert!((step_len - MIN_STEP).abs() < 1.0);
     }
 }
