@@ -42,11 +42,12 @@ jobs:
           ANTHROPIC_DEFAULT_HAIKU_MODEL: z-ai/glm-5.4:free
           CLAUDE_CODE_SUBAGENT_MODEL: z-ai/glm-5.4:free
         with:
-          anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          additional_permissions: |
-            actions: read
-          claude_args: |
+         show_full_output: true
+         anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
+        github_token: ${{ secrets.GITHUB_TOKEN }}
+       additional_permissions: 
+       actions: read
+       claude_args: |
             --model z-ai/glm-5.4:free
             --max-turns 40
             --allowedTools "Bash(cargo:*)"
