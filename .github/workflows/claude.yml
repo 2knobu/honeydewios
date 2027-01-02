@@ -21,32 +21,33 @@ jobs:
       actions: read
       id-token: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 1
-      - name: Check OpenRouter secret
-        env:
-          KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: |
-          if [ -z "$KEY" ]; then
-            echo "::error::Secret OPENROUTER_API_KEY is empty or missing."
-            exit 1
-          fi
       - uses: anthropics/claude-code-action@v1
         env:
           ANTHROPIC_BASE_URL: https://openrouter.ai/api
-          ANTHROPIC_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          ANTHROPIC_DEFAULT_OPUS_MODEL: z-ai/glm-5.3:free
-          ANTHROPIC_DEFAULT_SONNET_MODEL: z-ai/glm-5.3:free
-          ANTHROPIC_DEFAULT_HAIKU_MODEL: z-ai/glm-5.3:free
-          CLAUDE_CODE_SUBAGENT_MODEL: z-ai/glm-5.3:free
+          ANTHROPIC_AUTH_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+          ANTHROPIC_DEFAULT_OPUS_MODEL: z-ai/glm-5.4:free
+          ANTHROPIC_DEFAULT_SONNET_MODEL: z-ai/glm-5.4:free
+          ANTHROPIC_DEFAULT_HAIKU_MODEL: z-ai/glm-5.4:free
+          CLAUDE_CODE_SUBAGENT_MODEL: z-ai/glm-5.4:free
         with:
-          show_full_output: true
           anthropic_api_key: ${{ secrets.OPENROUTER_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
-          additional_permissions: |
-            actions: read
           claude_args: |
-            --model z-ai/glm-5.3:free
-            --max-turns 25
+            --model z-ai/glm-5.4:free
+            --max-turns 50
             --allowedTools "Bash(cargo:*)"
+      - name: Save unfinished work
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          branch=$(git branch --show-current)
+          case "$branch" in claude/*) ;; *) exit 0 ;; esac
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- . ':!.github'
+          git diff --cached --quiet || git commit -m "WIP: save unfinished work"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/$branch"
